@@ -16,30 +16,6 @@ This backlog starts from the accepted SonarQube baseline at `8393173bc4f580ae1dc
 - Decision: fix through a bounded design review; do not replace the check with an unconditional allow or a weaker comparison.
 - Acceptance: modified or foreign Caddy configuration never passes as a packaged default, and the verification basis is explicit.
 
-### Q-003 — Add focused coverage for BlazorAuto authentication-management routes
-
-- Evidence: BlazorAuto coverage report at the baseline SHA shows 0.0% for `BlazorAutoApp/Features/Login/Account/Pages/ExternalLogin.razor`, `.../Manage/Passkeys.razor`, `.../Manage/TwoFactorAuthentication.razor`, and `.../Manage/EnableAuthenticator.razor`. This is coverage evidence, not a Sonar issue key. An E2E test already visits the Passkeys route, so zero imported line coverage does not mean the route has no test at all.
-- Why it matters: external-provider sign-in, passkey management, and two-factor setup are authentication-sensitive flows whose success, cancellation, and error behavior deserve direct verification.
-- Proposed change: add focused component or browser tests for route entry and the relevant success, invalid-input, cancellation, and failure states in those pages. Reuse existing identity test support; do not target a percentage by excluding code.
-- Behavior to preserve: current identity-provider redirects, passkey ownership checks, authenticator enrollment and reset behavior, recovery codes, and authorization boundaries.
-- Verification: tests assert visible state and server-side outcomes for each changed flow; run both frontend profiles and the existing identity E2E suite where applicable.
-- Effort: medium; the pages rely on authentication and browser navigation behavior.
-- Dependencies: none.
-- Decision: fix in a future application-quality wave.
-- Acceptance: meaningful success and failure paths have behavioral tests, with coverage evidence mapped to the actual page code.
-
-### Q-004 — Test the route-driven book modal's asynchronous and destructive paths
-
-- Evidence: BlazorAuto risk-ranked file `BlazorAutoApp.Client/Features/Books/BookModal/BookModalHost.razor` has 443 ncloc, risk score 57.0, and 31.9% line coverage. This is file-level coverage evidence, not an issue key.
-- Why it matters: the component coordinates route changes, cancellable loads, save/delete operations, confirmation, and focus behavior. Low coverage leaves those state transitions less visible during later UI changes.
-- Proposed change: add focused tests for stale-load cancellation, create/edit route changes, save errors, delete confirmation/cancel, and keyboard/focus handling. Keep pure formatting and model behavior in existing unit tests.
-- Behavior to preserve: current URLs, author-book versus user-book permissions, cancellation semantics, and modal accessibility behavior.
-- Verification: tests assert externally visible route, modal, and operation outcomes; run BlazorAuto browser regression and both profile gates for any code change.
-- Effort: medium; asynchronous route transitions and browser focus need controlled test support.
-- Dependencies: none.
-- Decision: fix in a future application-quality wave.
-- Acceptance: high-risk modal transitions have behavior-focused tests and the component's measured coverage improves without excluding production lines.
-
 ## Reviewed findings with no immediate follow-up
 
 | Finding | Review and decision |

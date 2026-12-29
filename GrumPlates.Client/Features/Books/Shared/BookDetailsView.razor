@@ -39,6 +39,7 @@
                 @if (CanDelete && !IsDeleteConfirming)
                 {
                     <button type="button"
+                            @ref="_deleteButton"
                             data-testid="book-delete-request"
                             class="inline-flex min-h-11 items-center justify-center rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                             disabled="@(IsDeleteBusy || !RendererInfo.IsInteractive)"
@@ -54,6 +55,7 @@
                 <p class="mt-1 break-words text-sm text-red-800">“@Title” will be removed from your books.</p>
                 <div class="mt-4 flex flex-wrap gap-2">
                     <button type="button"
+                            @ref="_cancelButton"
                             class="inline-flex min-h-11 items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
                             disabled="@(IsDeleteBusy || !RendererInfo.IsInteractive)"
                             @onclick="OnDeleteCancel">Cancel</button>
@@ -74,6 +76,10 @@
 </main>
 
 @code {
+    private ElementReference _deleteButton;
+    private ElementReference _cancelButton;
+    private bool _wasConfirming;
+
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
 
@@ -115,6 +121,18 @@
 
     [Parameter]
     public EventCallback OnDeleteCancel { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_wasConfirming == IsDeleteConfirming)
+        {
+            return;
+        }
+
+        // The pressed button is gone, so move the keyboard focus to the one that took its place.
+        _wasConfirming = IsDeleteConfirming;
+        await (IsDeleteConfirming ? _cancelButton : _deleteButton).FocusAsync();
+    }
 
     private string? SafeUrl =>
         Uri.TryCreate(Url, UriKind.Absolute, out var url) &&

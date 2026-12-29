@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using GrumPlates.Core.Features.Accounts.Contracts;
 using GrumPlates.Test.TestSupport.Integration;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -103,6 +104,46 @@ internal sealed class RealCookieAccountFixture : IAsyncDisposable
         };
         request.Headers.Add("X-CSRF-TOKEN", session.CsrfToken);
         return await client.SendAsync(request);
+    }
+
+    public static async Task LogoutAsync(HttpClient client)
+    {
+        var session = await ReadSessionAsync(client);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout") { Content = JsonContent.Create(new { }) };
+        request.Headers.Add("X-CSRF-TOKEN", session.CsrfToken);
+        request.Headers.Add("X-Expected-User", session.User?.Id);
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        if ((await ReadSessionAsync(client)).User is not null) throw new InvalidOperationException("Fixture logout left a session.");
+    }
+
+    /// <summary>Opens the page and posts one of its named forms, like a browser without JavaScript.</summary>
+    public static async Task<HttpResponseMessage> SubmitFormAsync(
+        HttpClient client, string path, string formName, params (string Name, string Value)[] values)
+    {
+        using var page = await client.GetAsync(path);
+        page.EnsureSuccessStatusCode();
+        var fields = ReadHiddenInputs(await page.Content.ReadAsStringAsync());
+        fields["_handler"] = formName;
+        foreach (var (name, value) in values) fields[name] = value;
+        return await client.PostAsync(path, new FormUrlEncodedContent(fields));
+    }
+
+    public static Dictionary<string, string> ReadHiddenInputs(string html)
+    {
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match input in Regex.Matches(html, "<input\\b[^>]*\\btype=\"hidden\"[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Singleline))
+        {
+            var name = Regex.Match(input.Value, "\\bname=\"([^\"]*)\"", RegexOptions.IgnoreCase);
+            var value = Regex.Match(input.Value, "\\bvalue=\"([^\"]*)\"", RegexOptions.IgnoreCase);
+            if (name.Success)
+            {
+                fields[WebUtility.HtmlDecode(name.Groups[1].Value)] = value.Success
+                    ? WebUtility.HtmlDecode(value.Groups[1].Value)
+                    : "";
+            }
+        }
+        return fields;
     }
 
     public async ValueTask DisposeAsync() => await Factory.DisposeAsync();
