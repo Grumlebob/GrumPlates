@@ -65,13 +65,41 @@ public sealed class AccountCookieTests
         var session = await refresh.Content.ReadFromJsonAsync<AccountSession>();
         Assert.Equal(user.Id, session?.User?.Id);
         Assert.Contains("FixtureRole", session!.User!.Roles);
-        var renewed = options.TicketDataFormat.Unprotect(ApplicationCookie(refresh).Value.ToString());
-        Assert.NotNull(renewed);
-        Assert.Equal(expectedExpiry, renewed.Properties.ExpiresUtc);
         fixture.Clock.Advance(TimeSpan.FromHours(hours - 1).Add(TimeSpan.FromSeconds(1)));
         Assert.Null((await RealCookieAccountFixture.ReadSessionAsync(client)).User);
         using var expired = await client.GetAsync("/api/books");
         Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
+    }
+
+    [Fact]
+    public async Task RequestThatFinishesAfterLogout_DoesNotSignInAgain()
+    {
+        await using var fixture = new RealCookieAccountFixture();
+        await fixture.InitializeAsync();
+        var user = await fixture.CreateUserAsync();
+        using var browser = fixture.CreateClient();
+        using var login = await RealCookieAccountFixture.LoginAsync(browser, user.Email, user.Password);
+        var cookie = ApplicationCookie(login);
+        fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        using var slowRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/session");
+        slowRequest.Headers.Add("Cookie", $"{cookie.Name}={cookie.Value}");
+        using var otherTab = fixture.Factory.CreateDefaultClient(new Uri("https://localhost"));
+        using var slowResponse = await otherTab.SendAsync(slowRequest);
+        Assert.Equal(user.Id, (await slowResponse.Content.ReadFromJsonAsync<AccountSession>())?.User?.Id);
+
+        var session = await RealCookieAccountFixture.ReadSessionAsync(browser);
+        using var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout") { Content = JsonContent.Create(new { }) };
+        logoutRequest.Headers.Add("X-Expected-User", user.Id);
+        logoutRequest.Headers.Add("X-CSRF-TOKEN", session.CsrfToken);
+        using var logout = await browser.SendAsync(logoutRequest);
+        Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
+
+        // The browser now receives the slow response and stores the cookies that it sets.
+        if (slowResponse.Headers.TryGetValues("Set-Cookie", out var lateCookies))
+        {
+            browser.DefaultRequestHeaders.Add("Cookie", string.Join("; ", lateCookies.Select(value => value.Split(';')[0])));
+        }
+        Assert.Null((await RealCookieAccountFixture.ReadSessionAsync(browser)).User);
     }
 
     [Fact]

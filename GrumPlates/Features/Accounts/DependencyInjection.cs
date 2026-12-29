@@ -100,6 +100,15 @@ internal static class AccountsServiceCollectionExtensions
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = false;
 
+            // Every request checks the security stamp, and Identity then sends the cookie again. A request that
+            // finishes just after a logout would sign the user back in, so only a sign-in may set the cookie.
+            var existingValidatePrincipal = options.Events.OnValidatePrincipal;
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                await existingValidatePrincipal(context);
+                context.ShouldRenew = false;
+            };
+
             var defaultExpiry = options.ExpireTimeSpan;
             var existingSigningIn = options.Events.OnSigningIn;
             options.Events.OnSigningIn = async context =>
