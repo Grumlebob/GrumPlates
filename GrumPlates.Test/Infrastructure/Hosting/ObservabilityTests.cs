@@ -1,7 +1,10 @@
 using GrumPlates.Infrastructure.Hosting;
 using GrumPlates.Test.TestSupport.Integration;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Serilog.Events;
+using Serilog.Formatting.Display;
+using Serilog.Parsing;
 
 namespace GrumPlates.Test.Infrastructure.Hosting;
 
@@ -86,6 +89,25 @@ public sealed class ObservabilityTests
         var response = await factory.HttpClient.GetAsync("/health/live");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("appsettings.json")]
+    [InlineData("appsettings.Docker.json")]
+    public void LogEntryWithLineBreakInRequestPath_StaysOnOneLine(string settingsFile)
+    {
+        var template = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, settingsFile))
+            .Build()["Serilog:WriteTo:0:Args:outputTemplate"];
+        var entry = new LogEvent(DateTimeOffset.UnixEpoch, LogEventLevel.Information, null,
+            new MessageTemplateParser().Parse("HTTP {RequestPath}"),
+            [new LogEventProperty("RequestPath", new ScalarValue("/items\n[12:00:00 ERR] Forged entry"))]);
+        using var output = new StringWriter();
+
+        new MessageTemplateTextFormatter(template!).Format(entry, output);
+
+        var line = Assert.Single(output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("Forged entry", line, StringComparison.Ordinal);
     }
 
     private static DefaultHttpContext CreateContext(string path, int statusCode)
