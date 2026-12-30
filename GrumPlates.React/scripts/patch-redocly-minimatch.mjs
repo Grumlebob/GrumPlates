@@ -30,7 +30,7 @@ export function installedRedocly() {
   const packageRoot = path.dirname(packageFile);
   const utilityFile = path.join(packageRoot, "lib/utils.js");
   const utilityRequire = createRequire(utilityFile);
-  assert.equal(JSON.parse(readFileSync(packageFile, "utf8")).version, "1.34.20", "Review the Redocly version before patching.");
+  assert.equal(JSON.parse(readFileSync(packageFile, "utf8")).version, "1.34.25", "Review the Redocly version before patching.");
   assert.equal(utilityRequire("minimatch/package.json").version, "11.0.31", "The patched matcher version is required.");
   return { utilityFile, utilityRequire };
 }
