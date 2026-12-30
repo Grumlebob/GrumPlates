@@ -68,7 +68,7 @@ finally {
 }
 ```
 
-Before a file-level volume backup, stop the owned stack. To upgrade, review SonarQube release notes, change the pinned image in a pull request, create and verify a backup, stop the stack, then start it with `SonarQubeServer.ps1 -Start`. Follow any migration prompt in the loopback UI. Never remove volumes or prune Docker resources during an upgrade. Keep a verified backup until the new version starts and its history is readable. Pinned server, database, MCP, scanner, analyzer, and Node versions live in [`Scripts/Quality/tool-versions.json`](../../Scripts/Quality/tool-versions.json).
+Before a file-level volume backup, stop the owned stack. To upgrade, review SonarQube release notes, change the pinned image in a pull request, create and verify a backup, stop the stack, then start it with `SonarQubeServer.ps1 -Start`. Follow any migration prompt in the loopback UI. Never remove volumes or prune Docker resources during an upgrade. Keep a verified backup until the new version starts and its history is readable. Pinned server, database, MCP, scanner, analyzer, and npm versions live in [`Scripts/Quality/tool-versions.json`](../../Scripts/Quality/tool-versions.json). The Node version comes from `GrumPlates/Dockerfile`, like in CI, so a React audit needs that version on `PATH` or in `nodeToolchainDirectory`.
 
 ## Memory and leftover servers
 

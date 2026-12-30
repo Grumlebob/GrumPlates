@@ -37,9 +37,7 @@ if ((ConvertTo-RepositoryIdentity 'https://user:secret@example.com/Owner/Repo.gi
 
 $toolVersions = Get-QualityToolVersions -RepoRoot $repoRoot
 Assert-Equal $toolVersions.schema 'grumplates.sonar-tools/1' 'tool manifest schema'
-Assert-Equal $toolVersions.node.version '24.21.0' 'pinned Node version'
 Assert-Equal $toolVersions.node.npmVersion '12.2.0' 'pinned npm version'
-if ($toolVersions.node.windowsArchiveSha256 -notmatch '^[0-9a-f]{64}$') { throw 'Node archive checksum must be 64 lowercase hex characters.' }
 
 $settings = Get-QualitySettingsDocument -Path (Join-Path $repoRoot 'Scripts/Quality/quality-settings.example.json')
 Assert-Equal $settings.schema 'grumplates.sonar-settings/1' 'settings schema'
@@ -53,6 +51,14 @@ if (-not $redacted.Contains('[REDACTED]')) { throw 'Redaction marker is missing.
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) "quality-path-test-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
 try {
+    New-Item -ItemType Directory -Path (Join-Path $temporaryRoot 'Scripts/Quality'), (Join-Path $temporaryRoot 'GrumPlates') | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'Scripts/Quality/tool-versions.json') -Destination (Join-Path $temporaryRoot 'Scripts/Quality')
+    $dockerfile = Join-Path $temporaryRoot 'GrumPlates/Dockerfile'
+    Set-Content -LiteralPath $dockerfile -Value 'FROM node:98.7.6-bookworm-slim AS react-dependencies'
+    Assert-Equal (Get-QualityToolVersions -RepoRoot $temporaryRoot).node.version '98.7.6' 'Node version follows the Dockerfile'
+    Set-Content -LiteralPath $dockerfile -Value 'FROM scratch'
+    Assert-Throws { Get-QualityToolVersions -RepoRoot $temporaryRoot } 'missing Node base image'
+
     $child = Join-Path $temporaryRoot 'safe/report.json'
     Assert-Equal (Test-QualityPathWithinRoot -Path $child -Root $temporaryRoot) $true 'child path containment'
     Assert-Equal (Test-QualityPathWithinRoot -Path (Join-Path $temporaryRoot '../escape') -Root $temporaryRoot) $false 'parent path rejection'
@@ -104,7 +110,7 @@ if ($context.RepositoryIdentity -notmatch '^github\.com/[a-z0-9_.-]+/[a-z0-9_.-]
 }
 Assert-Equal $context.HostPort 9200 'default host port selection'
 $nodeRuntime = Get-QualityNodeRuntime -ToolVersions $context.ToolVersions -ConfiguredDirectory $context.NodeToolchainDirectory
-Assert-Equal $nodeRuntime.NodeVersion '24.21.0' 'resolved Node version'
+Assert-Equal $nodeRuntime.NodeVersion $context.ToolVersions.node.version 'resolved Node version'
 Assert-Equal $nodeRuntime.NpmVersion '12.2.0' 'resolved npm version'
 $npm = Invoke-QualityProcess -FilePath $nodeRuntime.NodeExecutable -ArgumentList @($nodeRuntime.NpmCli, '--version') -WorkingDirectory $repoRoot -TimeoutSeconds 15
 Assert-Equal $npm.ExitCode 0 'pinned npm child exit code'
