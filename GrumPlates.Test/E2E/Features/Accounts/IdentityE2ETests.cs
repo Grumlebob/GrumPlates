@@ -57,6 +57,45 @@ public sealed class IdentityE2ETests : BlazorE2ETestBase
         });
     }
 
+    [Fact(Skip = "Set RUN_E2E=1 to run Playwright E2E tests.", SkipUnless = nameof(E2ETestGuard.IsEnabled), SkipType = typeof(E2ETestGuard))]
+    [Trait("Category", "E2E")]
+    public async Task Passkey_CanBeAddedUsedToSignInAndDeleted()
+    {
+        await RunWithFailureScreenshotAsync(async () =>
+        {
+            var browser = await Context.NewCDPSessionAsync(Page);
+            await browser.SendAsync("WebAuthn.enable");
+            await browser.SendAsync("WebAuthn.addVirtualAuthenticator", new Dictionary<string, object>
+            {
+                ["options"] = new { protocol = "ctap2", transport = "internal", hasResidentKey = true, hasUserVerification = true, isUserVerified = true }
+            });
+            // The login page also offers passkeys while the user types. Turn that off, so that only the button can sign in.
+            await Page.AddInitScriptAsync("PublicKeyCredential.isConditionalMediationAvailable = async () => false");
+            var name = $"E2E passkey {Guid.NewGuid():N}";
+            var passkey = Page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = name });
+
+            var email = await SignInAsSeededUserAsync();
+            await GoToAsync("/Account/Manage/Passkeys");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Add a new passkey" }).ClickAsync();
+            await Page.GetByLabel("Passkey name").FillAsync(name);
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Continue" }).ClickAsync();
+            await Expect(passkey).ToBeVisibleAsync();
+
+            var logout = await MakeNavigationItemVisibleAsync(Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Logout" }));
+            await logout.ClickAsync();
+            await MakeNavigationItemVisibleAsync(Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Login" }));
+
+            await GoToAsync("/Account/Login");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Log in with a passkey" }).ClickAsync();
+            await MakeNavigationItemVisibleAsync(Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = email }));
+
+            await GoToAsync("/Account/Manage/Passkeys");
+            await passkey.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
+            await Expect(Page.GetByText("Passkey deleted successfully.")).ToBeVisibleAsync();
+            await Expect(passkey).ToHaveCountAsync(0);
+        });
+    }
+
     private async Task<ILocator> MakeNavigationItemVisibleAsync(ILocator locator)
     {
         var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
@@ -68,8 +107,15 @@ public sealed class IdentityE2ETests : BlazorE2ETestBase
                 return visible;
             }
 
-            await OpenMobileNavigationMenuAsync();
-            await WaitForNextAnimationFrameAsync();
+            try
+            {
+                await OpenMobileNavigationMenuAsync();
+                await WaitForNextAnimationFrameAsync();
+            }
+            catch (PlaywrightException exception) when (exception.Message.Contains("because of a navigation", StringComparison.Ordinal))
+            {
+                // Login and logout load a new page; look for the item there.
+            }
         }
 
         await Expect(locator.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 5_000 });

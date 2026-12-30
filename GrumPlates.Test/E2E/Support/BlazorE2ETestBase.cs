@@ -77,26 +77,17 @@ public abstract class BlazorE2ETestBase : PageTest
                 new LocatorAssertionsToHaveAttributeOptions { Timeout = 45_000 });
     }
 
-    protected async Task<bool> BrowserApiRequestsAreObservableAsync()
+    /// <summary>
+    /// Loads the page again once the browser has the client framework, so that it runs on WebAssembly and
+    /// its API requests pass through the browser. Navigating earlier would stop the download.
+    /// </summary>
+    protected async Task ReloadOnWebAssemblyAsync()
     {
-        var renderer = await Page
-            .GetByTestId("app-interactivity-probe")
-            .GetAttributeAsync("data-current-renderer");
-
-        Assert.True(
-            renderer is "Server" or "WebAssembly",
-            $"Expected hydrated renderer to be Server or WebAssembly, but was '{renderer}'.");
-
-        return string.Equals(renderer, "WebAssembly", StringComparison.Ordinal);
-    }
-
-    protected async Task SkipIfBrowserApiRequestsAreNotObservableAsync(string context)
-    {
-        if (!await BrowserApiRequestsAreObservableAsync())
-        {
-            Assert.Skip(
-                $"{context} requires browser-observable API requests; Interactive Server keeps the call inside the Blazor circuit.");
-        }
+        await Page.WaitForFunctionAsync(
+            "() => Object.keys(localStorage).some(key => key.startsWith('blazor-resource-hash:'))",
+            options: new PageWaitForFunctionOptions { Timeout = 60_000 });
+        await ReloadAndWaitForInteractivityAsync();
+        await Expect(Page.GetByTestId("app-interactivity-probe")).ToHaveAttributeAsync("data-current-renderer", "WebAssembly");
     }
 
     protected Task SetViewportAsync(ResponsiveViewport viewport) =>
