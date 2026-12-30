@@ -11,17 +11,21 @@ import sys
 from ls_settings import ETC, ROOT, command, read_yaml, settings
 
 
+# The Caddyfile in the official Caddy packages; the same file from 2.4.0 through 2.11.7.
+PACKAGED_CADDYFILE_SHA256 = "66177d46fa761acb07208065db9b0274cb1b12c02ac43b9bfc9857b698b1ccfe"
+
+
 def caddy_root():
+    """Accept no Caddyfile, this repository's own, or the unchanged one from the Caddy package."""
     path = ETC / "caddy/Caddyfile"
-    if not path.exists():
+    if not path.exists() and not path.is_symlink():
         return
-    if path.read_bytes() == (ROOT / "Deployment/Common/caddy/Caddyfile").read_bytes():
-        return
-    # A fresh package installation has its unmodified packaged configuration.
-    expected = hashlib.md5(path.read_bytes()).hexdigest()
-    entries = command("dpkg-query", "-W", "-f=${Conffiles}", "caddy")
-    if any(line.split()[:2] == ["/etc/caddy/Caddyfile", expected] for line in entries.splitlines()):
-        return
+    if path.is_file() and not path.is_symlink():
+        content = path.read_bytes()
+        if content == (ROOT / "Deployment/Common/caddy/Caddyfile").read_bytes():
+            return
+        if hashlib.sha256(content).hexdigest() == PACKAGED_CADDYFILE_SHA256:
+            return
     raise ValueError("Foreign /etc/caddy/Caddyfile: inspect it before single-node setup")
 
 

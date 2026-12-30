@@ -18,15 +18,11 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
 
     public void RedirectTo(string? uri)
     {
-        uri ??= "";
-
-        // Prevent open redirects.
-        if (!Uri.IsWellFormedUriString(uri, UriKind.Relative))
-        {
-            uri = navigationManager.ToBaseRelativePath(uri);
-        }
-
-        navigationManager.NavigateTo(uri);
+        // Return URLs come from the link that opened the page. "//host" is a relative URI too, but it opens
+        // another site, so resolve the address first and use the front page when it is not on this site.
+        var site = new Uri(navigationManager.BaseUri);
+        var isOnThisSite = Uri.TryCreate(site, uri, out var target) && site.IsBaseOf(target);
+        navigationManager.NavigateTo(isOnThisSite ? target!.AbsoluteUri : site.AbsoluteUri);
     }
 
     public void RedirectTo(string uri, Dictionary<string, object?> queryParameters)

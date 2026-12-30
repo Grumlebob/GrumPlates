@@ -1,5 +1,4 @@
 """Offline regression fixtures. No root bootstrap, runner registration or host mutation."""
-import hashlib
 import importlib
 import ipaddress
 import json
@@ -25,6 +24,36 @@ from ls_settings import ROOT, TARGET, read_yaml
 from test_settings_fixture import fixture_settings as settings
 
 FACTS = {"name": "node-rehearsal", "ip": "192.0.2.10", "lan_cidr": "192.0.2.0/24", "install_user": "operator"}
+
+# /etc/caddy/Caddyfile from the official caddy_2.11.7_linux_amd64.deb.
+PACKAGED_CADDYFILE = b"""\
+# The Caddyfile is an easy way to configure your Caddy web server.
+#
+# Unless the file starts with a global options block, the first
+# uncommented line is always the address of your site.
+#
+# To use your own domain name (with automatic HTTPS), first make
+# sure your domain's A/AAAA DNS records are properly pointed to
+# this machine's public IP, then replace ":80" below with your
+# domain name.
+
+:80 {
+	# Set this path to your site's directory.
+	root * /usr/share/caddy
+
+	# Enable the static file server.
+	file_server
+
+	# Another common task is to set up a reverse proxy:
+	# reverse_proxy localhost:8080
+
+	# Or serve a PHP site through php-fpm:
+	# php_fastcgi localhost:9000
+}
+
+# Refer to the Caddy docs for more information:
+# https://caddyserver.com/docs/caddyfile
+"""
 
 
 class MachineTests(unittest.TestCase):
@@ -265,22 +294,27 @@ class CollisionTests(unittest.TestCase):
             file.write_bytes((ROOT / "Deployment/Common/caddy/Caddyfile").read_bytes())
             self.check(folder, lambda *args: "State Recv-Q Send-Q Local Peer\n" if args[0] == 'ss' else '')
 
-    def test_modified_caddyfile_requires_matching_dpkg_conffile_digest(self):
-        with tempfile.TemporaryDirectory() as temp:
+    def test_only_the_unchanged_packaged_caddyfile_is_replaced(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(collisions, "ETC", Path(temp)):
+            caddyfile = Path(temp) / "caddy/Caddyfile"
+            caddyfile.parent.mkdir()
+            caddyfile.write_bytes(PACKAGED_CADDYFILE)
+            collisions.caddy_root()
+
+            caddyfile.write_bytes(PACKAGED_CADDYFILE.replace(b"/usr/share/caddy", b"/srv/my-site"))
+            with self.assertRaisesRegex(ValueError, "Foreign"):
+                collisions.caddy_root()
+
+    def test_linked_caddyfile_is_never_replaced(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(collisions, "ETC", Path(temp) / "etc"):
             caddyfile = Path(temp) / "etc/caddy/Caddyfile"
             caddyfile.parent.mkdir(parents=True)
-            content = b"fixture-owned Caddy configuration\n"
-            caddyfile.write_bytes(content)
-            digest = hashlib.md5(content).hexdigest()
-
-            with patch.object(collisions, "ETC", caddyfile.parents[1]), patch.object(
-                collisions, "command", return_value=f"/etc/caddy/Caddyfile {digest} package"
-            ):
-                collisions.caddy_root()
-            with patch.object(collisions, "ETC", caddyfile.parents[1]), patch.object(
-                collisions, "command", return_value="/etc/caddy/Caddyfile " + "0" * 32
-            ), self.assertRaisesRegex(ValueError, "Foreign"):
-                collisions.caddy_root()
+            shared = Path(temp) / "shared-config"
+            caddyfile.symlink_to(shared)
+            for state in ("target is missing", "target is the packaged file"):
+                with self.subTest(state), self.assertRaisesRegex(ValueError, "Foreign"):
+                    collisions.caddy_root()
+                shared.write_bytes(PACKAGED_CADDYFILE)
 
     def test_foreign_secret_directory_is_never_adopted(self):
         with tempfile.TemporaryDirectory() as temp:

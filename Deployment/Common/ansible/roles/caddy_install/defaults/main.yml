@@ -1,6 +1,7 @@
 ---
 # Official GitHub release packages include the caddy user and systemd services.
 # Update the version and both SHA-256 values together when upgrading Caddy.
+# If the package's own Caddyfile changed too, update its SHA-256 in LocalSingleNode/Scripts/lib/collisions.py.
 caddy_package_version: "2.11.7"
 caddy_package_architectures:
   x86_64: amd64
