@@ -23,6 +23,11 @@ None open.
 | `python:S7519` (6) | Style only: `dict.fromkeys` gives the same result. |
 | `csharpsquid:S6966` at `GrumPlates/Program.cs:82` | `app.Run()` is the last statement, so awaiting it changes nothing. |
 | CodeQL `cs/user-controlled-bypass` at `ExternalLogin.razor:82`, `ExternalLogins.razor:106` | The `action` parameter only selects the callback step. Access depends on the cookie that the external provider's sign-in set; linking also requires that it was started by the same user. |
+| CodeQL `cs/log-forging` at `AuthorDetails.razor:82` | Fixed for every log entry: the log format in `appsettings.json` escapes line breaks. CodeQL does not read that format. |
+| `typescript:S9011` at `account-form-parts.tsx` (5), `my-books.tsx:57` | Each button is the submit button of its form, which is what a button without a `type` does. |
+| `typescript:S7758` at `account-api.ts:27`, `account-password-policy.ts:11` and `:13`, `errors.ts:197` | The password check looks for broken surrogate pairs, so it needs the single code units that `charCodeAt` returns. The other two only compare with characters below 128. |
+| `typescript:S6772` at `author-book-page.tsx` (2), `book-card.tsx:29`, `home.tsx` (2) | The text and icon are items of a flex layout with a `gap`. Spaces between them are not shown. |
+| `javascript:S4036` at `dev-api.mjs:19`, `dev.mjs:17` and `:35` | Development scripts that start `dotnet` from the developer's own `PATH`. They are not part of the published app. |
 | `csharpsquid:S2245` at the retired simulator ScenarioRunner.cs:29` (keys `5e42d43c-bc21-4706-8e18-ac320bf64c56` / `5fbb4709-60cd-4a38-ae00-4de542e24da4`) | Historical finding only. P16 removed the deterministic synthetic scenario selector with the standalone simulator; no cryptographic use was involved. |
 | CA1861 in `BookCoverGeometryTests.cs:23` and `UserBookcaseStateTests.cs:41/61/84` | Four per profile. Literal arrays feed one-off assertions; static fields add shared mutable test state without a useful allocation benefit. Retain test-only suggestions. |
 | csharpsquid:S6966 at `UserBookcaseStateTests.cs:56` | The test cancels a fresh token source before passing the token to the stub API; no callbacks are registered. Synchronous Cancel deliberately creates an already-canceled token, so CancelAsync adds no useful behavior. |
