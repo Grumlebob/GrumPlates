@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using GrumPlates.Core.Features.Accounts.Contracts;
 using GrumPlates.Infrastructure.Persistence;
 using GrumPlates.Test.TestSupport.Accounts;
@@ -41,7 +40,7 @@ public sealed class BlazorAccountAdaptersTests
         Assert.DoesNotContain("type=\"password\"", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("ExternalLoginPicker", html, StringComparison.Ordinal);
 
-        var fields = ReadHiddenInputs(html);
+        var fields = RealCookieAccountFixture.ReadHiddenInputs(html);
         fields["EmailInput.Email"] = $"{Guid.NewGuid():N}@example.test";
         using var response = await client.PostAsync("/Account/Register", new FormUrlEncodedContent(fields));
 
@@ -94,7 +93,7 @@ public sealed class BlazorAccountAdaptersTests
             Assert.True(await users.CheckPasswordAsync(user, account.Password));
         }
 
-        var fields = ReadHiddenInputs(html);
+        var fields = RealCookieAccountFixture.ReadHiddenInputs(html);
         var newPassword = $"Fresh-{Guid.NewGuid():N}-Password";
         fields["Input.UserId"] = account.Id;
         fields["Input.Code"] = token;
@@ -134,7 +133,7 @@ public sealed class BlazorAccountAdaptersTests
         using var client = fixture.CreateClient();
         using var forgotPage = await client.GetAsync("/Account/ForgotPassword");
         Assert.Equal(HttpStatusCode.OK, forgotPage.StatusCode);
-        var forgotFields = ReadHiddenInputs(await forgotPage.Content.ReadAsStringAsync());
+        var forgotFields = RealCookieAccountFixture.ReadHiddenInputs(await forgotPage.Content.ReadAsStringAsync());
         forgotFields["Input.Email"] = account.Email;
         using var forgot = await client.PostAsync("/Account/ForgotPassword", new FormUrlEncodedContent(forgotFields));
         Assert.Equal(HttpStatusCode.Redirect, forgot.StatusCode);
@@ -158,7 +157,7 @@ public sealed class BlazorAccountAdaptersTests
         var resetPath = $"/Account/ResetPassword?userId={Uri.EscapeDataString(account.Id)}&code={Uri.EscapeDataString(encodedToken)}";
         using var resetPage = await client.GetAsync(resetPath);
         Assert.Equal(HttpStatusCode.OK, resetPage.StatusCode);
-        var resetFields = ReadHiddenInputs(await resetPage.Content.ReadAsStringAsync());
+        var resetFields = RealCookieAccountFixture.ReadHiddenInputs(await resetPage.Content.ReadAsStringAsync());
         var newPassword = $"Reset-{Guid.NewGuid():N}-Password";
         resetFields["Input.UserId"] = account.Id;
         resetFields["Input.Code"] = resetToken;
@@ -194,7 +193,7 @@ public sealed class BlazorAccountAdaptersTests
 
         using var emailPage = await client.GetAsync("/Account/Manage/Email");
         Assert.Equal(HttpStatusCode.OK, emailPage.StatusCode);
-        var emailFields = ReadHiddenInputs(await emailPage.Content.ReadAsStringAsync());
+        var emailFields = RealCookieAccountFixture.ReadHiddenInputs(await emailPage.Content.ReadAsStringAsync());
         emailFields["Input.NewEmail"] = newEmail;
         emailFields["Input.Password"] = account.Password;
         using var emailRequest = await client.PostAsync("/Account/Manage/Email", new FormUrlEncodedContent(emailFields));
@@ -216,7 +215,7 @@ public sealed class BlazorAccountAdaptersTests
         var changePath = $"/Account/ConfirmEmailChange?userId={Uri.EscapeDataString(account.Id)}&email={Uri.EscapeDataString(newEmail)}&code={Uri.EscapeDataString(encodedChangeToken)}";
         using var confirmPage = await client.GetAsync(changePath);
         Assert.Equal(HttpStatusCode.OK, confirmPage.StatusCode);
-        var confirmFields = ReadHiddenInputs(await confirmPage.Content.ReadAsStringAsync());
+        var confirmFields = RealCookieAccountFixture.ReadHiddenInputs(await confirmPage.Content.ReadAsStringAsync());
         using (var scope = fixture.Factory.Services.CreateScope())
         {
             var user = await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(account.Id);
@@ -238,7 +237,7 @@ public sealed class BlazorAccountAdaptersTests
         Assert.Equal(HttpStatusCode.OK, relogin.StatusCode);
         using var passwordPage = await client.GetAsync("/Account/Manage/ChangePassword");
         Assert.Equal(HttpStatusCode.OK, passwordPage.StatusCode);
-        var passwordFields = ReadHiddenInputs(await passwordPage.Content.ReadAsStringAsync());
+        var passwordFields = RealCookieAccountFixture.ReadHiddenInputs(await passwordPage.Content.ReadAsStringAsync());
         var updatedPassword = $"Changed-{Guid.NewGuid():N}-Password";
         passwordFields["Input.OldPassword"] = account.Password;
         passwordFields["Input.NewPassword"] = updatedPassword;
@@ -270,7 +269,7 @@ public sealed class BlazorAccountAdaptersTests
 
         using var page = await client.GetAsync("/Account/Manage/DeletePersonalData");
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        var fields = ReadHiddenInputs(await page.Content.ReadAsStringAsync());
+        var fields = RealCookieAccountFixture.ReadHiddenInputs(await page.Content.ReadAsStringAsync());
         fields["Input.Password"] = "incorrect password";
         using (var rejected = await client.PostAsync("/Account/Manage/DeletePersonalData", new FormUrlEncodedContent(fields)))
         {
@@ -303,7 +302,7 @@ public sealed class BlazorAccountAdaptersTests
         var html = await page.Content.ReadAsStringAsync();
         Assert.Contains("name=\"Password\"", html, StringComparison.Ordinal);
         Assert.Contains("maxlength=\"256\"", html, StringComparison.Ordinal);
-        var fields = ReadHiddenInputs(html);
+        var fields = RealCookieAccountFixture.ReadHiddenInputs(html);
 
         fields["Password"] = "incorrect password";
         using (var rejected = await client.PostAsync("/Account/Manage/DownloadPersonalData", new FormUrlEncodedContent(fields)))
@@ -389,7 +388,7 @@ public sealed class BlazorAccountAdaptersTests
         Assert.Equal(HttpStatusCode.Unauthorized, refusedReact.StatusCode);
         const string loginPath = "/Account/Login?ReturnUrl=%2FAccount%2FManage";
         using var loginPage = await client.GetAsync(loginPath);
-        var fields = ReadHiddenInputs(await loginPage.Content.ReadAsStringAsync());
+        var fields = RealCookieAccountFixture.ReadHiddenInputs(await loginPage.Content.ReadAsStringAsync());
         fields["Input.Email"] = account.Email;
         fields["Input.Password"] = account.Password;
         using var passwordStep = await client.PostAsync(loginPath, new FormUrlEncodedContent(fields));
@@ -402,27 +401,27 @@ public sealed class BlazorAccountAdaptersTests
 
         const string recoveryPath = "/Account/LoginWithRecoveryCode?ReturnUrl=%2FAccount%2FManage";
         using var recoveryPage = await client.GetAsync(recoveryPath);
-        fields = ReadHiddenInputs(await recoveryPage.Content.ReadAsStringAsync());
+        fields = RealCookieAccountFixture.ReadHiddenInputs(await recoveryPage.Content.ReadAsStringAsync());
         fields["Input.RecoveryCode"] = "invalid-fixture-recovery-code";
         using var invalidProof = await client.PostAsync(recoveryPath, new FormUrlEncodedContent(fields));
         Assert.Equal(HttpStatusCode.OK, invalidProof.StatusCode);
         var invalidHtml = await invalidProof.Content.ReadAsStringAsync();
         Assert.Contains("Invalid recovery code", invalidHtml, StringComparison.Ordinal);
         Assert.Null((await RealCookieAccountFixture.ReadSessionAsync(client)).User);
-        fields = ReadHiddenInputs(invalidHtml);
+        fields = RealCookieAccountFixture.ReadHiddenInputs(invalidHtml);
         fields["Input.RecoveryCode"] = recoveryCode;
         using var completed = await client.PostAsync(recoveryPath, new FormUrlEncodedContent(fields));
         Assert.Equal(HttpStatusCode.Redirect, completed.StatusCode);
         Assert.Equal(account.Id, (await RealCookieAccountFixture.ReadSessionAsync(client)).User?.Id);
 
         using var dataPage = await client.GetAsync("/Account/Manage/PersonalData");
-        fields = ReadHiddenInputs(await dataPage.Content.ReadAsStringAsync());
+        fields = RealCookieAccountFixture.ReadHiddenInputs(await dataPage.Content.ReadAsStringAsync());
         fields["Password"] = account.Password;
         using var exported = await client.PostAsync("/Account/Manage/DownloadPersonalData", new FormUrlEncodedContent(fields));
         Assert.Equal(HttpStatusCode.OK, exported.StatusCode);
 
         using var changePage = await client.GetAsync("/Account/Manage/ChangePassword");
-        fields = ReadHiddenInputs(await changePage.Content.ReadAsStringAsync());
+        fields = RealCookieAccountFixture.ReadHiddenInputs(await changePage.Content.ReadAsStringAsync());
         var newPassword = $"Changed MFA password {Guid.NewGuid():N}";
         fields["Input.OldPassword"] = account.Password;
         fields["Input.NewPassword"] = newPassword;
@@ -438,22 +437,5 @@ public sealed class BlazorAccountAdaptersTests
         Assert.NotNull(remaining);
         Assert.True(remaining.TwoFactorEnabled);
         Assert.Equal(1, await verifiedUsers.CountRecoveryCodesAsync(remaining));
-    }
-
-    private static Dictionary<string, string> ReadHiddenInputs(string html)
-    {
-        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (Match input in Regex.Matches(html, "<input\\b[^>]*\\btype=\"hidden\"[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Singleline))
-        {
-            var name = Regex.Match(input.Value, "\\bname=\"([^\"]*)\"", RegexOptions.IgnoreCase);
-            var value = Regex.Match(input.Value, "\\bvalue=\"([^\"]*)\"", RegexOptions.IgnoreCase);
-            if (name.Success)
-            {
-                fields[WebUtility.HtmlDecode(name.Groups[1].Value)] = value.Success
-                    ? WebUtility.HtmlDecode(value.Groups[1].Value)
-                    : "";
-            }
-        }
-        return fields;
     }
 }

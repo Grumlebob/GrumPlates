@@ -59,6 +59,7 @@ public sealed class BooksE2ETests : BlazorE2ETestBase
             await Page.SetViewportSizeAsync(1440, 900);
             await SignInAsSeededUserAsync();
             await GoHomeAndWaitForInteractivityAsync();
+            await ReloadOnWebAssemblyAsync();
             await Expect(Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Your books" })).ToBeVisibleAsync();
             await Expect(Page.GetByTestId("add-book")).ToBeVisibleAsync();
             await AssertNoPageHorizontalOverflowAsync("signed-in Books page at 1440px");
@@ -85,7 +86,6 @@ public sealed class BooksE2ETests : BlazorE2ETestBase
             await Expect(Page.GetByTestId("book-form").GetByText("URL must be an absolute HTTP or HTTPS URL.").First).ToBeVisibleAsync();
             await Page.GetByTestId("book-url").FillAsync(string.Empty);
 
-            await SkipIfBrowserApiRequestsAreNotObservableAsync("Book create failure and retry checks");
             var failNextCreate = true;
             await Page.RouteAsync("**/api/books", async route =>
             {
@@ -156,6 +156,25 @@ public sealed class BooksE2ETests : BlazorE2ETestBase
             await Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Edit book" }).ClickAsync();
             await Expect(Page.GetByTestId("book-title")).ToHaveValueAsync(title);
             await Page.GetByTestId("book-title").FillAsync(updatedTitle);
+            var failedUpdates = new Queue<(int Status, string Message)>([(500, "could not be saved"), (404, "were not saved")]);
+            await Page.RouteAsync("**/api/books/*", async route =>
+            {
+                if (route.Request.Method == "PUT" && failedUpdates.TryPeek(out var failure))
+                {
+                    await route.FulfillAsync(new RouteFulfillOptions { Status = failure.Status, ContentType = "application/problem+json", Body = "{}" });
+                    return;
+                }
+
+                await route.ContinueAsync();
+            });
+            while (failedUpdates.TryPeek(out var failure))
+            {
+                await Page.GetByTestId("book-save").ClickAsync();
+                await Expect(Page.GetByTestId("book-save-error")).ToContainTextAsync(failure.Message);
+                await Expect(Page.GetByTestId("book-title")).ToHaveValueAsync(updatedTitle);
+                failedUpdates.Dequeue();
+            }
+            await Page.UnrouteAsync("**/api/books/*");
             await Page.GetByTestId("book-save").ClickAsync();
             await Expect(Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = updatedTitle, Exact = true }))
                 .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
@@ -194,14 +213,17 @@ public sealed class BooksE2ETests : BlazorE2ETestBase
                 await route.ContinueAsync();
             });
 
-            await Page.GetByTestId("book-delete-request").ClickAsync();
+            await Page.GetByTestId("book-delete-request").PressAsync("Enter");
             await Expect(Page.GetByTestId("book-delete-confirmation")).ToContainTextAsync(updatedTitle);
+            var cancelDelete = Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Cancel", Exact = true });
+            await Expect(cancelDelete).ToBeFocusedAsync();
             await Page.SetViewportSizeAsync(1440, 900);
             await AssertNoPageHorizontalOverflowAsync("delete confirmation at 1440px");
             await Page.SetViewportSizeAsync(390, 844);
             Assert.Equal(0, deleteRequestCount);
-            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Cancel", Exact = true }).ClickAsync();
+            await Page.Keyboard.PressAsync("Enter");
             await Expect(Page.GetByTestId("book-delete-confirmation")).ToHaveCountAsync(0);
+            await Expect(Page.GetByTestId("book-delete-request")).ToBeFocusedAsync();
             Assert.Equal(0, deleteRequestCount);
 
             await Page.GetByTestId("book-delete-request").ClickAsync();

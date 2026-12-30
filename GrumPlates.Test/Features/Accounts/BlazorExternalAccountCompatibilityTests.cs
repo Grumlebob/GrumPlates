@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 using GrumPlates.Infrastructure.Persistence;
 using GrumPlates.Test.TestSupport.Accounts;
 using GrumPlates.Test.TestSupport.Integration;
@@ -63,7 +62,7 @@ public sealed class BlazorExternalAccountCompatibilityTests
 
         using var passwordPage = await client.GetAsync("/Account/Manage/SetPassword");
         Assert.Equal(HttpStatusCode.OK, passwordPage.StatusCode);
-        var fields = ReadHiddenInputs(await passwordPage.Content.ReadAsStringAsync());
+        var fields = RealCookieAccountFixture.ReadHiddenInputs(await passwordPage.Content.ReadAsStringAsync());
         var newPassword = $"External account password {Guid.NewGuid():N}";
         fields["Input.NewPassword"] = newPassword;
         fields["Input.ConfirmPassword"] = newPassword;
@@ -117,6 +116,39 @@ public sealed class BlazorExternalAccountCompatibilityTests
         Assert.False(await db.AccountOutbox.AnyAsync());
     }
 
+    [Theory]
+    [InlineData("remote-error", "/Account/Login")]
+    [InlineData("no-provider-cookie", "/Account/Login")]
+    [InlineData("locked-out", "/Account/Lockout")]
+    public async Task FailedExternalLogin_NeverSignsIn(string failure, string destination)
+    {
+        await using var fixture = new RealCookieAccountFixture();
+        await fixture.InitializeAsync();
+        var account = await fixture.CreateUserAsync();
+        var providerKey = await LinkExternalLoginAsync(fixture, account.Id, lockedOut: failure == "locked-out");
+        using var client = fixture.CreateClient();
+        if (failure != "no-provider-cookie") SupplyExternalProviderCookie(fixture, client, providerKey, account.Email);
+        var remoteError = failure == "remote-error" ? "&RemoteError=access_denied" : "";
+
+        using var callback = await client.GetAsync($"/Account/ExternalLogin?Action=LoginCallback{remoteError}");
+
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        Assert.EndsWith(destination, callback.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        Assert.Null((await RealCookieAccountFixture.ReadSessionAsync(client)).User);
+    }
+
+    private static async Task<string> LinkExternalLoginAsync(RealCookieAccountFixture fixture, string userId, bool lockedOut)
+    {
+        using var scope = fixture.Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByIdAsync(userId);
+        Assert.NotNull(user);
+        var providerKey = Guid.NewGuid().ToString("N");
+        Assert.True((await users.AddLoginAsync(user, new UserLoginInfo("FixtureExternal", providerKey, "Fixture external"))).Succeeded);
+        if (lockedOut) Assert.True((await users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddHours(1))).Succeeded);
+        return providerKey;
+    }
+
     private static void SupplyExternalProviderCookie(RealCookieAccountFixture fixture, HttpClient client, string providerKey, string email)
     {
         // Only the upstream-provider cookie is synthetic. The application principal
@@ -135,17 +167,5 @@ public sealed class BlazorExternalAccountCompatibilityTests
         properties.Items["LoginProvider"] = "FixtureExternal";
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), properties, IdentityConstants.ExternalScheme);
         client.DefaultRequestHeaders.Add("Cookie", $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}");
-    }
-
-    private static Dictionary<string, string> ReadHiddenInputs(string html)
-    {
-        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (Match input in Regex.Matches(html, "<input\\b[^>]*\\btype=\"hidden\"[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Singleline))
-        {
-            var name = Regex.Match(input.Value, "\\bname=\"([^\"]*)\"", RegexOptions.IgnoreCase);
-            var value = Regex.Match(input.Value, "\\bvalue=\"([^\"]*)\"", RegexOptions.IgnoreCase);
-            if (name.Success) fields[WebUtility.HtmlDecode(name.Groups[1].Value)] = value.Success ? WebUtility.HtmlDecode(value.Groups[1].Value) : "";
-        }
-        return fields;
     }
 }
