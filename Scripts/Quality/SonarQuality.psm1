@@ -13,6 +13,11 @@ function Get-QualityToolVersions {
     if ($versions.schema -ne 'grumplates.sonar-tools/1') {
         throw "Unsupported quality tool manifest schema '$($versions.schema)'."
     }
+    # CI and the production image build the React app with the Dockerfile's Node, so the audit uses it too.
+    $dockerfileNode = Select-String -LiteralPath (Join-Path $RepoRoot 'GrumPlates/Dockerfile') `
+        -Pattern '^FROM node:([0-9]+\.[0-9]+\.[0-9]+)-bookworm-slim' | Select-Object -First 1
+    if (-not $dockerfileNode) { throw 'GrumPlates/Dockerfile has no node base image.' }
+    $versions.node.version = $dockerfileNode.Matches[0].Groups[1].Value
     return $versions
 }
 
@@ -237,7 +242,7 @@ function Get-QualityNodeRuntime {
         catch { }
         finally { $process.Dispose() }
     }
-    throw "Pinned Node $version and npm $($ToolVersions.node.npmVersion) were not found. Run the documented user-local tool setup or set nodeToolchainDirectory in ignored quality settings."
+    throw "Node $version (from GrumPlates/Dockerfile) with npm $($ToolVersions.node.npmVersion) was not found. Put it on PATH, or set nodeToolchainDirectory in ignored quality settings."
 }
 
 function Get-QualityPythonExecutable {
