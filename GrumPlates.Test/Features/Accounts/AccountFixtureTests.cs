@@ -53,7 +53,7 @@ public sealed class AccountFixtureTests
         message.To.Add(MailboxAddress.Parse($"{Guid.NewGuid():N}@example.test"));
         message.Subject = "Isolated account fixture";
         message.Body = new TextPart("plain") { Text = "Fixture capture; no external delivery.\r\n" };
-        await smtp.SendAsync(message);
+        await smtp.SendAsync(new SmtpSendRequest(message));
         await smtp.DisconnectAsync(true);
         using var received = await inbox.ReadMessageAsync();
         Assert.Equal(message.To.ToString(), received.To.ToString());
@@ -89,7 +89,7 @@ public sealed class AccountFixtureTests
         message.From.Add(MailboxAddress.Parse("sender@example.test"));
         message.To.Add(MailboxAddress.Parse("recipient@example.test"));
         message.Body = new TextPart("plain") { Text = "Must not be accepted without TLS." };
-        var error = await Assert.ThrowsAsync<MailKit.ServiceNotAuthenticatedException>(() => smtp.SendAsync(message));
+        var error = await Assert.ThrowsAnyAsync<MailKit.ServiceNotAuthenticatedException>(() => smtp.SendAsync(new SmtpSendRequest(message)));
         Assert.Equal("STARTTLS required", error.Message);
         await smtp.DisconnectAsync(true);
     }

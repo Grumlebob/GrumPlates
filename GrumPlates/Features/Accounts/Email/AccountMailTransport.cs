@@ -46,7 +46,7 @@ internal sealed class MailKitAccountMailTransport(
             await smtp.AuthenticateAsync(options.Email.Username, options.Email.Password, timeout.Token);
         }
 
-        await smtp.SendAsync(message, timeout.Token);
+        await smtp.SendAsync(new SmtpSendRequest(message), timeout.Token);
         await smtp.DisconnectAsync(true, timeout.Token);
     }
 }

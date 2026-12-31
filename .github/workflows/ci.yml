@@ -299,7 +299,11 @@ jobs:
           package-manager-cache: false
 
       - name: Audit .NET packages for vulnerabilities
-        run: bash "$GITHUB_WORKSPACE/Deployment/Common/Scripts/with-runner-build-admission.sh" --runner-label "$CI_ADMISSION_RUNNER_LABEL" dotnet list GrumPlates.sln package --vulnerable --include-transitive
+        # The command only reports what it finds, so the step fails on a finding itself.
+        run: |
+          bash "$GITHUB_WORKSPACE/Deployment/Common/Scripts/with-runner-build-admission.sh" --runner-label "$CI_ADMISSION_RUNNER_LABEL" dotnet list GrumPlates.sln package --vulnerable --include-transitive > "$RUNNER_TEMP/nuget-audit.txt"
+          cat "$RUNNER_TEMP/nuget-audit.txt"
+          if grep -qE '^ *> ' "$RUNNER_TEMP/nuget-audit.txt"; then exit 1; fi
 
       - name: Audit .NET packages for deprecations
         run: bash "$GITHUB_WORKSPACE/Deployment/Common/Scripts/with-runner-build-admission.sh" --runner-label "$CI_ADMISSION_RUNNER_LABEL" dotnet list GrumPlates.sln package --deprecated
