@@ -43,6 +43,12 @@ updates:
       time: "22:00"
       timezone: "Europe/Copenhagen"
     open-pull-requests-limit: 5
+    # The app stays on .NET 10 LTS.
+    ignore:
+      - dependency-name: "dotnet/aspnet"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet/sdk"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         patterns:
@@ -91,6 +97,19 @@ updates:
       time: "22:00"
       timezone: "Europe/Copenhagen"
     open-pull-requests-limit: 5
+    # The app stays on .NET 10 LTS. These packages follow .NET's major version, so their next major cannot
+    # pass CI, and open failing pull requests fill the limit above and hold back security updates.
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.ApiDescription.Server"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.Security.Cryptography.*"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         patterns:

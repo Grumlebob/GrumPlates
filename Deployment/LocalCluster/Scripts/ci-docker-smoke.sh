@@ -45,7 +45,7 @@ node_version="$(sed -n -E 's/^FROM node:([0-9]+\.[0-9]+\.[0-9]+)-bookworm-slim.*
 [[ -n "$node_version" ]] || { echo "GrumPlates/Dockerfile has no node base image" >&2; exit 1; }
 SMTP_FIXTURE_IMAGE="node:${node_version}-bookworm-slim"
 # Browser tests that prove SSR, hydration and pre-hydration control state.
-BROWSER_SMOKE_FILTER="FullyQualifiedName~RenderModeE2ETests|FullyQualifiedName~PreHydrationControlsE2ETests"
+BROWSER_SMOKE_FILTER="FullyQualifiedName~RenderModeE2ETests|FullyQualifiedName~PreHydrationControlsE2ETests|FullyQualifiedName~IdentityE2ETests.Passkey_"
 REACT_ENABLED_BROWSER_FILTER="Category=ReactPackagedEnabled"
 
 expected_repository="${GITHUB_REPOSITORY:-local}"
@@ -532,7 +532,7 @@ else
     "$IMAGE_REF"
   tls_host_port="$(docker port "$web_tls" 8443/tcp | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p' | head -n 1)"
   [[ -n "$tls_host_port" ]] || { echo "Blazor HTTPS app did not publish port 8443" >&2; exit 1; }
-  tls_base_url="https://127.0.0.1:${tls_host_port}"
+  tls_base_url="https://localhost:${tls_host_port}" # Passkeys need a domain name, not an IP address.
   ready_deadline=$((SECONDS + 180))
   until [[ "$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' --max-time 5 "${tls_base_url}/health/ready" || true)" == "200" ]]; do
     if (( SECONDS >= ready_deadline )); then
