@@ -855,7 +855,7 @@ for needle, why in [
     ("bash Deployment/Common/Scripts/Tests/test-prune-actions-runner-residue.sh", "runner residue fixture test"),
     ("python3 -m unittest discover -s Deployment/LocalSingleNode/Scripts/Tests -v", "single-node and deployed release acceptance tests"),
     ("RUN_TESTCONTAINER_LIFECYCLE: \"1\"", "Testcontainers lifecycle proof"),
-    ("DOTNET_SDK_VERSION: '10.0.402'", "explicitly pinned CI SDK version"),
+    ("DOTNET_SDK_VERSION: '10.0.405'", "explicitly pinned CI SDK version"),
     ("dotnet-version: ${{ env.DOTNET_SDK_VERSION }}", "explicitly pinned setup-dotnet version"),
     ("ansible-playbook", "LocalCluster playbook syntax check"),
     ("--syntax-check", "LocalCluster playbook syntax check"),

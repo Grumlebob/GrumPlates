@@ -2,7 +2,7 @@
 // collection below disables parallelization: those tests share Docker
 // containers, process environment variables or a WebApplicationFactory, and run
 // one collection at a time after the parallel tests.
-[assembly: CollectionBehavior(MaxParallelThreads = 2)]
+[assembly: Xunit.v3.Parallelization(MaxThreads = 2)]
 
 namespace GrumPlates.Test.TestSupport.Integration;
 
