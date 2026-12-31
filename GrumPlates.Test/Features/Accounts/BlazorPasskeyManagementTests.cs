@@ -93,7 +93,7 @@ public sealed class BlazorPasskeyManagementTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = await users.FindByIdAsync(userId);
         var passkey = new UserPasskeyInfo(
-            RandomNumberGenerator.GetBytes(16), publicKey: [1], fixture.Clock.GetUtcNow(), signCount: 0, transports: null,
+            RandomNumberGenerator.GetBytes(16), publicKey: [1], fixture.Clock.GetUtcNow(), signCount: 0, transports: [],
             isUserVerified: true, isBackupEligible: false, isBackedUp: false, attestationObject: [1], clientDataJson: [1])
         {
             Name = name
