@@ -10,15 +10,12 @@
   "overrides": {
     "@tailwindcss/cli": {
       "@parcel/watcher": "2.6.0"
-    },
-    "@sentry/bundler-plugins": {
-      "glob": "15.0.10"
     }
   },
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.3",
-    "axe-core": "^4.14.0",
-    "lighthouse": "13.6.0",
+    "@tailwindcss/cli": "^4.3.5",
+    "axe-core": "^4.14.1",
+    "lighthouse": "13.9.1",
     "tailwindcss": "^4.3.3"
   }
 }
